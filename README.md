@@ -5,7 +5,7 @@ A simple, mobile-friendly web app for keeping track of the movies and series you
 **Live demo:** https://sumaiyanila.github.io/watchlog/
 
 
-![Watchlog screenshot](screenshot.png)
+![Watchlog screenshot](screenshot.PNG)
 
 
 ## Features
