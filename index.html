@@ -49,7 +49,8 @@ textarea{resize:vertical;min-height:84px}
 .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .tools input{flex:1;min-width:140px}
 .tools select{width:auto}
-.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.tabs.views button{font-weight:700}
 .tabs button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:500 .9rem inherit;cursor:pointer}
 .tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .card{display:flex;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--movie);border-radius:12px;margin-bottom:10px;overflow:hidden}
@@ -59,7 +60,7 @@ textarea{resize:vertical;min-height:84px}
 .meta{color:var(--mute);font-size:.85rem;margin:2px 0 6px}
 .tag{font-weight:700;color:var(--movie)}.series .tag{color:var(--series)}
 .review{margin:0 0 8px;overflow-wrap:anywhere}
-.stub{width:92px;border-left:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px;text-align:center}
+.stub{width:100px;border-left:2px dashed var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:8px;text-align:center}
 .stub b{font:800 2rem/1 "Bricolage Grotesque",system-ui,sans-serif}
 .stub small{color:var(--star);letter-spacing:1px}
 .empty{border:2px dashed var(--line);border-radius:12px;padding:28px 16px;text-align:center;color:var(--mute)}
@@ -83,12 +84,17 @@ dialog textarea{min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace}
 <div class="grid">
 <section class="formcard" aria-labelledby="ft">
 <h2 id="ft">Log something</h2>
+<div class="seg" role="radiogroup" aria-label="Save to" style="margin-bottom:12px">
+<input type="radio" name="list" id="l-log" value="log" checked><label for="l-log">Watched</label>
+<input type="radio" name="list" id="l-watch" value="watch"><label for="l-watch">Watchlist</label>
+</div>
 <div class="seg" role="radiogroup" aria-label="Type">
 <input type="radio" name="type" id="t-movie" value="movie" checked><label for="t-movie">Movie</label>
 <input type="radio" name="type" id="t-series" value="series"><label for="t-series">Series</label>
 </div>
 <label for="title">Title</label>
 <input type="text" id="title" maxlength="100" autocomplete="off">
+<div id="logfields">
 <label for="date">Date watched</label>
 <input type="date" id="date">
 <div id="serieswrap" hidden>
@@ -99,7 +105,8 @@ dialog textarea{min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace}
 </div>
 <label id="rl">Rating</label>
 <div class="stars" id="stars" role="group" aria-labelledby="rl"></div>
-<label for="review">Short review</label>
+</div>
+<label for="review" id="rvl">Short review</label>
 <textarea id="review" maxlength="280" placeholder="What did you think?"></textarea>
 <div class="row">
 <button class="btn" id="save">Add to log</button>
@@ -109,6 +116,10 @@ dialog textarea{min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace}
 
 <section aria-labelledby="lt">
 <h2 id="lt">Your log</h2>
+<div class="tabs views" id="views">
+<button data-v="log" aria-pressed="true">Watched</button>
+<button data-v="watch" aria-pressed="false">Watchlist</button>
+</div>
 <div class="tabs" id="tabs">
 <button data-f="all" aria-pressed="true">All</button>
 <button data-f="movie" aria-pressed="false">Movies</button>
@@ -152,7 +163,7 @@ dialog textarea{min-height:200px;font:13px/1.4 ui-monospace,Menlo,monospace}
 <script>
 (function(){
 var KEY='watchlog:v1';
-var items=load(),filter='all',q='',sort='new',editId=null,rating=0;
+var items=load(),filter='all',view='log',q='',sort='new',editId=null,rating=0;
 var $=function(id){return document.getElementById(id)};
 
 function load(){try{var r=localStorage.getItem(KEY);var a=r?JSON.parse(r):[];return Array.isArray(a)?a:[]}catch(e){return []}}
@@ -170,59 +181,77 @@ $('stars').addEventListener('click',function(e){var b=e.target.closest('button')
 function typeVal(){return document.querySelector('input[name=type]:checked').value}
 function syncType(){$('serieswrap').hidden=typeVal()!=='series'}
 document.querySelectorAll('input[name=type]').forEach(function(r){r.addEventListener('change',syncType)});
+function listVal(){return document.querySelector('input[name=list]:checked').value}
+function syncList(){var w=listVal()==='watch';$('logfields').hidden=w;$('rvl').textContent=w?'Note (optional)':'Short review';$('review').placeholder=w?'Why do you want to watch it?':'What did you think?';if(!editId)$('save').textContent=w?'Add to watchlist':'Add to log'}
+document.querySelectorAll('input[name=list]').forEach(function(r){r.addEventListener('change',syncList)});
+function setView(v){view=v;document.querySelectorAll('#views button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.v===v)});$('lt').textContent=v==='watch'?'Your watchlist':'Your log';if(!editId){(v==='watch'?$('l-watch'):$('l-log')).checked=true;syncList()}}
 
-function resetForm(){editId=null;$('title').value='';$('date').value=today();$('review').value='';$('progress').value='';$('status').value='Finished';$('t-movie').checked=true;rating=0;drawStars();syncType();$('save').textContent='Add to log';$('cancel').hidden=true;$('ft').textContent='Log something'}
+function resetForm(){editId=null;$('title').value='';$('date').value=today();$('review').value='';$('progress').value='';$('status').value='Finished';$('t-movie').checked=true;(view==='watch'?$('l-watch'):$('l-log')).checked=true;rating=0;drawStars();syncType();syncList();$('cancel').hidden=true;$('ft').textContent='Log something'}
 
 $('save').addEventListener('click',function(){
 var title=$('title').value.trim();
 if(!title){toast('Add a title first');$('title').focus();return}
-if(!rating&&!editId){toast('Pick a star rating');return}
-var type=typeVal();
-var it={id:editId||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:title,type:type,date:$('date').value||today(),rating:rating,review:$('review').value.trim(),status:type==='series'?$('status').value:'Finished',progress:type==='series'?$('progress').value.trim():''};
-if(editId){items=items.map(function(x){return x.id===editId?it:x});toast('Changes saved')}
-else{items.unshift(it);toast('Added to your log')}
-save();resetForm();render()});
+var list=listVal(),type=typeVal(),w=list==='watch';
+var old=editId?items.find(function(x){return x.id===editId}):null;
+var wasWatch=!!(old&&old.list==='watch');
+if(!w&&!rating&&(!editId||wasWatch)){toast('Pick a star rating');return}
+var it={id:editId||('i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)),title:title,type:type,list:list,date:w?(wasWatch?old.date:today()):($('date').value||today()),rating:w?0:rating,review:$('review').value.trim(),status:(!w&&type==='series')?$('status').value:'Finished',progress:(!w&&type==='series')?$('progress').value.trim():''};
+if(editId){items=items.map(function(x){return x.id===editId?it:x});toast(wasWatch&&!w?'Moved to your log':'Changes saved')}
+else{items.unshift(it);toast(w?'Added to your watchlist':'Added to your log')}
+save();setView(list);resetForm();render()});
 $('cancel').addEventListener('click',resetForm);
 
-function startEdit(id){
+function startEdit(id,mark){
 var it=items.find(function(x){return x.id===id});if(!it)return;
-editId=id;$('title').value=it.title;$('date').value=it.date;$('review').value=it.review||'';
+editId=id;$('title').value=it.title;$('date').value=mark?today():it.date;$('review').value=it.review||'';
+((it.list==='watch'&&!mark)?$('l-watch'):$('l-log')).checked=true;
 (it.type==='series'?$('t-series'):$('t-movie')).checked=true;syncType();
 $('status').value=it.status||'Finished';$('progress').value=it.progress||'';
-rating=it.rating;drawStars();$('save').textContent='Save changes';$('cancel').hidden=false;$('ft').textContent='Edit entry';
+rating=mark?0:it.rating;drawStars();syncList();
+$('save').textContent=mark?'Save as watched':'Save changes';$('cancel').hidden=false;$('ft').textContent=mark?'Mark as watched':'Edit entry';
 $('title').scrollIntoView({behavior:'smooth',block:'center'});$('title').focus()}
 
 $('list').addEventListener('click',function(e){
 var b=e.target.closest('button');if(!b)return;var id=b.dataset.id;
 if(b.dataset.a==='edit')startEdit(id);
+if(b.dataset.a==='watched')startEdit(id,true);
 if(b.dataset.a==='del'){if(confirm('Remove this entry?')){items=items.filter(function(x){return x.id!==id});save();if(editId===id)resetForm();render();toast('Removed')}}});
 
 $('tabs').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;filter=b.dataset.f;
 document.querySelectorAll('#tabs button').forEach(function(x){x.setAttribute('aria-pressed',x===b)});render()});
+$('views').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;setView(b.dataset.v);render()});
 $('q').addEventListener('input',function(){q=this.value.trim().toLowerCase();render()});
 $('sort').addEventListener('change',function(){sort=this.value;render()});
 
 function render(){
-var m=items.filter(function(x){return x.type==='movie'}).length,s=items.length-m;
-var rated=items.filter(function(x){return x.rating>0});var avg=rated.length?(rated.reduce(function(a,x){return a+x.rating},0)/rated.length).toFixed(1):'–';
-$('stats').innerHTML='<div class="stat"><b>'+items.length+'</b><span>Total logged</span></div><div class="stat"><b>'+m+'</b><span>Movies</span></div><div class="stat"><b>'+s+'</b><span>Series</span></div><div class="stat"><b>'+avg+'</b><span>Average rating</span></div>';
-var l=items.filter(function(x){return(filter==='all'||x.type===filter)&&(!q||(x.title+' '+(x.review||'')).toLowerCase().indexOf(q)>-1)});
+var logs=items.filter(function(x){return x.list!=='watch'}),wl=items.filter(function(x){return x.list==='watch'});
+var m=logs.filter(function(x){return x.type==='movie'}).length,s=logs.length-m;
+var rated=logs.filter(function(x){return x.rating>0});var avg=rated.length?(rated.reduce(function(a,x){return a+x.rating},0)/rated.length).toFixed(1):'–';
+$('stats').innerHTML='<div class="stat"><b>'+logs.length+'</b><span>Total logged</span></div><div class="stat"><b>'+m+'</b><span>Movies</span></div><div class="stat"><b>'+s+'</b><span>Series</span></div><div class="stat"><b>'+avg+'</b><span>Average rating</span></div>';
+var cur=view==='watch'?wl:logs;
+document.querySelector('#views [data-v=log]').textContent='Watched ('+logs.length+')';
+document.querySelector('#views [data-v=watch]').textContent='Watchlist ('+wl.length+')';
+var cm=cur.filter(function(x){return x.type==='movie'}).length;
+document.querySelectorAll('#tabs button').forEach(function(b){var f=b.dataset.f;b.textContent=(f==='all'?'All ('+cur.length+')':f==='movie'?'Movies ('+cm+')':'Series ('+(cur.length-cm)+')')});
+var l=cur.filter(function(x){return(filter==='all'||x.type===filter)&&(!q||(x.title+' '+(x.review||'')).toLowerCase().indexOf(q)>-1)});
 l.sort(function(a,b){
 if(sort==='old')return a.date<b.date?-1:a.date>b.date?1:0;
 if(sort==='top')return b.rating-a.rating||(a.date<b.date?1:-1);
 if(sort==='az')return a.title.localeCompare(b.title);
 return a.date<b.date?1:a.date>b.date?-1:0});
-if(!l.length){$('list').innerHTML='<div class="empty">'+(items.length?'Nothing matches your search or filter.':'Your log is empty. Add the last movie or series you watched.')+'</div>';return}
+if(!l.length){$('list').innerHTML='<div class="empty">'+(cur.length?'Nothing matches your search or filter.':view==='watch'?'Your watchlist is empty. Add a movie or series you want to watch.':'Your log is empty. Add the last movie or series you watched.')+'</div>';return}
 $('list').innerHTML=l.map(function(x){
-var meta='<span class="tag">'+(x.type==='series'?'Series':'Movie')+'</span> · '+esc(fmt(x.date));
-if(x.type==='series'){meta+=' · '+esc(x.status||'Finished');if(x.progress)meta+=' · '+esc(x.progress)}
-return '<article class="card '+x.type+'"><div class="main"><h3>'+esc(x.title)+'</h3><div class="meta">'+meta+'</div>'+(x.review?'<p class="review">'+esc(x.review)+'</p>':'')+'<div><button class="btn ghost sm" data-a="edit" data-id="'+esc(x.id)+'">Edit</button> <button class="btn ghost sm" data-a="del" data-id="'+esc(x.id)+'">Delete</button></div></div><div class="stub" aria-label="'+(x.rating?'Rated '+x.rating+' out of 5':'Not rated')+'"><b>'+(x.rating?x.rating+'/5':'–')+'</b><small aria-hidden="true">'+'★'.repeat(x.rating)+'</small></div></article>'}).join('')}
+var w=x.list==='watch';
+var meta='<span class="tag">'+(x.type==='series'?'Series':'Movie')+'</span> · '+(w?'Added ':'')+esc(fmt(x.date));
+if(!w&&x.type==='series'){meta+=' · '+esc(x.status||'Finished');if(x.progress)meta+=' · '+esc(x.progress)}
+var stub=w?'<div class="stub"><button class="btn sm" data-a="watched" data-id="'+esc(x.id)+'">Mark as watched</button></div>':'<div class="stub" aria-label="'+(x.rating?'Rated '+x.rating+' out of 5':'Not rated')+'"><b>'+(x.rating?x.rating+'/5':'–')+'</b><small aria-hidden="true">'+'★'.repeat(x.rating)+'</small></div>';
+return '<article class="card '+x.type+'"><div class="main"><h3>'+esc(x.title)+'</h3><div class="meta">'+meta+'</div>'+(x.review?'<p class="review">'+esc(x.review)+'</p>':'')+'<div><button class="btn ghost sm" data-a="edit" data-id="'+esc(x.id)+'">Edit</button> <button class="btn ghost sm" data-a="del" data-id="'+esc(x.id)+'">Delete</button></div></div>'+stub+'</article>'}).join('')}
 
 $('bk').addEventListener('click',function(){$('bkText').value=JSON.stringify(items,null,1);$('dlg').showModal()});
 $('closeDlg').addEventListener('click',function(){$('dlg').close()});
 $('restore').addEventListener('click',function(){
 try{var a=JSON.parse($('bkText').value);if(!Array.isArray(a))throw 0;
-items=a.filter(function(x){return x&&x.title&&x.rating>=0&&x.rating<=5}).map(function(x){return{id:String(x.id||('i'+Math.random().toString(36).slice(2))),title:String(x.title),type:x.type==='series'?'series':'movie',date:String(x.date||today()),rating:Math.round(+x.rating),review:String(x.review||''),status:String(x.status||'Finished'),progress:String(x.progress||'')}});
+items=a.filter(function(x){return x&&x.title&&x.rating>=0&&x.rating<=5}).map(function(x){return{id:String(x.id||('i'+Math.random().toString(36).slice(2))),title:String(x.title),type:x.type==='series'?'series':'movie',list:x.list==='watch'?'watch':'log',date:String(x.date||today()),rating:Math.round(+x.rating),review:String(x.review||''),status:String(x.status||'Finished'),progress:String(x.progress||'')}});
 save();render();$('dlg').close();toast('Backup restored')}catch(e){toast('That isn’t a valid backup')}});
 
 function p2(n){return String(n).padStart(2,'0')}
@@ -249,7 +278,7 @@ var v=c.rating>-1?parseFloat(r[c.rating]):0;if(isNaN(v))v=0;
 var rt=v>0?Math.min(5,Math.max(1,Math.round(v/sc))):0;
 var key=title.toLowerCase()+'|'+type+'|'+date;if(seen[key]){skipped++;return}seen[key]=1;
 var st=c.status>-1&&/watching|ongoing|progress/i.test(r[c.status]||'')?'Watching':'Finished';
-items.push({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:title,type:type,date:date,rating:rt,review:c.review>-1?(r[c.review]||'').trim().slice(0,280):'',status:type==='series'?st:'Finished',progress:type==='series'&&c.progress>-1?(r[c.progress]||'').trim().slice(0,40):''});added++});
+items.push({id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,7),title:title,type:type,list:'log',date:date,rating:rt,review:c.review>-1?(r[c.review]||'').trim().slice(0,280):'',status:type==='series'?st:'Finished',progress:type==='series'&&c.progress>-1?(r[c.progress]||'').trim().slice(0,40):''});added++});
 save();render();
 if(added){$('impDlg').close();$('csvText').value=''}
 toast('Imported '+added+(skipped?', skipped '+skipped:''))}
